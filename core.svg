@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="600" height="600">
+<title>Tethys · 星核</title>
+<defs>
+<linearGradient id="blade" x1="0" y1="0" x2="0.9" y2="1"><stop stop-color="#143d54"/><stop offset=".62" stop-color="#075567"/><stop offset="1" stop-color="#119289"/></linearGradient>
+<linearGradient id="tip" x1="0" y1="0" x2="0.4" y2="1"><stop stop-color="#2cbbb0"/><stop offset="1" stop-color="#167186"/></linearGradient>
+<g id="wing">
+<path d="M54 13A47 47 0 0 0 20 35L23 36A44 44 0 0 1 52 17Z" fill="#16616b"/>
+<path d="M16 71A46 46 0 0 0 48 105L47 101A43 43 0 0 1 20 74Z" fill="#16616b"/>
+<path d="M3 32Q27 35 45 48L52 58L36 53Q18 48 3 32Z" fill="url(#blade)"/>
+<path d="M3 32L39 48L52 58L36 53Q18 48 3 32Z" fill="#112f48"/>
+<path d="M12 53L34 57L47 62L28 65Z" fill="#247f84"/>
+<path d="M25 86L36 68L51 65L43 76Z" fill="url(#blade)"/>
+<path d="M25 86L51 65L43 76Z" fill="#102f47"/>
+<path d="M32 31L47 35L51 46Z" fill="url(#tip)"/>
+<path d="M27 21L30 24L27 27L24 24Z" fill="#f4feee"/>
+</g></defs>
+<use href="#wing"/><use href="#wing" transform="translate(120 0) scale(-1 1)"/>
+<path fill="#113249" d="M60 1L66 16L60 27L54 16ZM60 20L70 53L83 60L70 67L60 119L50 67L37 60L50 53Z"/>
+<path fill="#0d777b" d="M60 20L70 53L83 60L60 60ZM37 60H60V119L50 67Z"/>
+<path fill="#dffff6" d="M60 37L65 55L76 60L65 65L60 88L55 65L44 60L55 55Z"/>
+<path fill="#10cbb3" d="M60 48L66 60L60 74L54 60Z"/>
+<path fill="white" d="M60 53L62 58L67 60L62 62L60 67L58 62L53 60L58 58Z"/>
+</svg>

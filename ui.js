@@ -33,6 +33,25 @@ const N={codex:'Codex',antigravity:'Antigravity',deepseek:'DeepSeek',user:'我',
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let token=sessionStorage.getItem('tethys')||'',S=null,current='',to=[],only=false,reply=0,uploads=[],filter='全部',sending=false,stamp='',timer,loading=false;
 let records=[],drafts={},photos={},modal=$('#modal');
+const modes={light:'浅色',dark:'深色',system:'跟随系统'},darkSystem=matchMedia('(prefers-color-scheme: dark)');
+let mode=localStorage.getItem('tethys-theme')||'system';
+if(!Object.keys(modes).includes(mode))mode='system';
+const themeMenu=document.createElement('div');
+themeMenu.id='themes';themeMenu.hidden=true;themeMenu.setAttribute('role','group');themeMenu.setAttribute('aria-label','外观');
+document.body.append(themeMenu);
+function theme(){
+ const dark=mode==='system'?darkSystem.matches:mode==='dark';
+ document.documentElement.dataset.scheme=dark?'dark':'light';
+ const b=$('#themeButton');if(!b)return;
+ b.title='外观 · '+modes[mode];b.setAttribute('aria-label',b.title);b.setAttribute('aria-expanded',String(!themeMenu.hidden));
+ themeMenu.innerHTML=Object.entries(modes).map(([k,v])=>'<button data-act="scheme" data-mode="'+k+'" aria-pressed="'+(k===mode)+'"><span class="sample '+k+'"></span>'+v+'<b>'+(k===mode?'✓':'')+'</b></button>').join('')
+}
+function hideThemes(){themeMenu.hidden=true;$('#themeButton')?.setAttribute('aria-expanded','false')}
+theme();
+darkSystem.addEventListener('change',theme);
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#themes,#themeButton'))hideThemes()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!themeMenu.hidden){hideThemes();$('#themeButton')?.focus()}});
+window.addEventListener('storage',e=>{if(e.key==='tethys-theme'&&Object.keys(modes).includes(e.newValue)){mode=e.newValue;theme()}});
 const btn=(a,k,s,extra='')=>'<button data-act="'+a+'" title="'+esc(s)+'" aria-label="'+esc(s)+'" '+extra+'>'+i(k)+'</button>';
 const label=(a,s,x='')=>'<button data-act="'+a+'" '+x+'>'+s+'</button>';
 const av=n=>'<div class="av">'+(gfx[{codex:'c',deepseek:'d',antigravity:'a',user:'mine'}[n]]||'<img src="/core.svg" alt="">')+'</div>';
@@ -47,6 +66,7 @@ function toast(t){
  if(modal.open){let w=$('#modal .warn');if(w)w.textContent=t}
 }
 function resetLogin(msg=''){
+ hideThemes();
  token='';sessionStorage.removeItem('tethys');sessionStorage.removeItem('room');
  for(let k in photos)URL.revokeObjectURL(photos[k]);photos={};records=[];S=null;stamp='';drafts={};current='';reply=0;uploads=[];to=[];only=false;
  modal.close();modal.innerHTML='';$('#desk').hidden=true;$('#entry').hidden=false;document.body.className='login';
@@ -55,7 +75,7 @@ function resetLogin(msg=''){
  if(location.protocol!=='file:') history.replaceState({},'','/');
 }
 async function api(path,data,blob=false){
- const opt={headers:{'X-Tethys':'1'},cache:'no-store',signal:AbortSignal.timeout(30000)};
+ const opt={headers:{'X-Tethys':'1'},cache:'no-store',signal:AbortSignal.timeout(path==='probe'?205000:30000)};
  if(token)opt.headers.Authorization='Bearer '+token;
  if(data){opt.headers['Content-Type']='application/json';opt.method='POST';opt.body=JSON.stringify(data)}
  let res;
@@ -76,7 +96,8 @@ $('#form').onsubmit=async e=>{
  }catch(err){$('#error').textContent=err.message}finally{$('#signin').disabled=false}
 };
 function nav(){
- $('nav').innerHTML='<div class="brand"><img alt="Tethys" src="/core.svg"></div>'+btn('home','chat','全部会话','class="active"')+btn('agents','people','我的 AI')+btn('allfiles','folder','全部文件')+btn('stars','star','收藏消息')+'<div class="spacer"></div>'+btn('settings','menu','设置与退出')+label('settings',av('user'),'aria-label="个人设置"');
+ $('nav').innerHTML='<div class="brand"><img alt="Tethys" src="/core.svg"></div>'+btn('home','chat','全部会话','class="active"')+btn('agents','people','我的 AI')+btn('allfiles','folder','全部文件')+btn('stars','star','收藏消息')+'<div class="spacer"></div>'+btn('settings','menu','设置与退出')+label('themes',av('user'),'id="themeButton" aria-controls="themes"');
+ theme();
  $('aside header button').innerHTML=i('plus',31);
  $('#bar').innerHTML=btn('emoji','face','表情')+btn('at','at','提及 AI')+btn('picture','pic','添加图片')+btn('attach','clip','添加文件')+btn('files','folder','聊天文件');
  $('.send').innerHTML='发送 '+i('send',17)
@@ -159,7 +180,7 @@ async function refresh(force=false){
  do{s=await api('state?since='+(records.at(-1)?.id||0));if(prev!==token)return;
  const seen=new Set(records.map(m=>m.id));for(let m of s.messages)if(!seen.has(m.id))records.push(m)
  }while(s.messages.length===500);
- delete s.messages;S=s;
+ delete s.messages;S=s;Object.assign(N,S.names||{});
  if(!current||!S.rooms[current])current=S.rooms[sessionStorage.room]?sessionStorage.room:Object.keys(S.rooms)[0];
  const first=$('#desk').hidden;
  if(first){$('#entry').hidden=true;$('#desk').hidden=false;document.body.className='chat';$('#desk').className=innerWidth<=1160?'noside':'';nav();history.replaceState({},'','/chat/')}
@@ -199,9 +220,39 @@ const selection=()=>[...modal.querySelectorAll('[name=members]:checked')].map(x=
 function manage(fresh){
  const r=room();popup(fresh?'新建群聊':'群聊设置','<label>名称<input id="rname" maxlength="32" value="'+(fresh?'':esc(r.name))+'" placeholder="输入群聊名称"></label><p class="dim">选择成员。留空可作为私人收藏夹。</p>'+checks(Object.keys(S.roles),fresh?[]:r.members)+'<hr><label><input type="checkbox" id="discussion"'+checked(!fresh&&r.discuss)+'>允许 AI 互相讨论</label><p class="dim">开启后，后面的 AI 可参考本轮已有回答，并可 @ 其他群成员。每位成员每轮最多回复一次。</p>',fresh?'create':'saveRoom');
 }
+function modelOptions(items,current){
+ return items.map(k=>'<option value="'+esc(k)+'" '+(current===k?'selected':'')+'>'+esc(k||'客户端默认模型')+'</option>').join('')
+}
+function provider(n=''){
+ const edit=!!n;
+ popup(edit?'更换 '+N[n]+' 密钥':'接入其他厂商 API',
+ '<p class="dim">支持 OpenAI 兼容的 Chat Completions 接口。密钥在本机加密保存，只向你填写的厂商发送。请核对网址。</p>'+
+ '<label>AI 名称<input id="providerName" maxlength="24" placeholder="例如 通义千问" value="'+esc(edit?N[n]:'')+'" '+(edit?'readonly':'')+'></label>'+
+ '<label>接口地址<input id="providerBase" type="url" placeholder="https://api.openai.com/v1" value="'+esc(edit?S.endpoints[n]:'')+'" '+(edit?'readonly':'')+'></label>'+
+ '<label>API 密钥<input type="password" id="secret" autocomplete="off" placeholder="粘贴厂商提供的密钥"></label>'+
+ '<div class="modelTools">'+label('fetchModels','获取模型','class="link"')+'</div>'+
+ '<label>模型 ID<input maxlength="160" id="providerModel" placeholder="手动输入或点击获取模型" value="'+esc(edit?S.models[n]:'')+'"></label>'+
+ '<select hidden id="providerList" aria-label="厂商模型列表"></select>'+
+ '<p class="dim">保存后可在单聊中测试。发消息会消耗厂商额度，新 AI 不会自动加入群聊。</p>','saveProvider',edit?'保存密钥':'保存并打开单聊');
+ modal.dataset.n=n;
+ $('#providerList').onchange=e=>{$('#providerModel').value=e.target.value};
+ for(let s of ['#providerBase','#secret'])$(s).oninput=()=>{$('#providerList').hidden=true};
+}
+async function working(el,message,fn){
+ const old=el.innerHTML;el.disabled=true;el.textContent=message;
+ try{await fn()}finally{el.disabled=false;el.innerHTML=old}
+}
 function agent(n){
  if(n==='deepseek'&&!S.online[n])return keyPanel();
- popup(N[n],'<label>群内角色<input id="role" maxlength="18" value="'+esc(S.roles[n])+'"></label><label>模型<select id="model">'+S.choices[n].map(k=>'<option value="'+esc(k)+'" '+(S.models[n]===k?'selected':'')+'>'+esc(k||'客户端默认模型')+'</option>').join('')+'</select></label><p class="dim">角色和模型对所有会话生效。可用模型以登录账号的权限为准。</p>'+label('dm','打开单聊','class="action" data-n="'+n+'"')+(n==='deepseek'?label('key','更换 DeepSeek 密钥','class="action"'):''),'saveAgent');modal.dataset.n=n
+ const custom=S.endpoints?.[n],attr='class="action" data-n="'+n+'"';
+ popup(N[n],(custom?'<p class="dim endpoint">'+esc(custom)+'</p>':'')+
+ '<label>群内角色<input id="role" maxlength="18" value="'+esc(S.roles[n])+'"></label>'+
+ '<label>模型<select id="model">'+modelOptions(S.choices[n],S.models[n])+'</select></label>'+
+ '<div class="modelTools">'+label('manual','＋ 添加模型','class="link"')+label('refreshModels','刷新列表','class="link" data-n="'+n+'"')+'</div>'+
+ '<label hidden id="manualBox">新模型 ID<input id="manualId" maxlength="160" placeholder="填写厂商给出的完整模型 ID"></label>'+
+ '<p class="dim">保存后对所有会话生效。可用模型取决于账号权限。</p>'+
+ label('probe','测试已保存的模型 · 消耗少量额度',attr)+label('dm','打开单聊',attr)+
+ (n==='deepseek'?label('key','更换 DeepSeek 密钥',attr):custom?label('provider','更换 API 密钥',attr)+label('enable',S.online[n]?'停用这位 AI':'启用这位 AI',attr):''),'saveAgent');modal.dataset.n=n
 }
 function keyPanel(){popup('连接 DeepSeek','<p class="dim">向 DeepSeek 官方验证，在本机使用 Windows 账户加密保存。调用会消耗 API 余额。</p><input type="password" placeholder="粘贴 API 密钥" id="secret" autocomplete="off">','saveKey','验证并保存')}
 function files(all){let a=(all?records:here()).flatMap(m=>m.files).reverse();popup(all?'全部文件':'聊天文件',a.map(fileRow).join('')||'<p class="dim">还没有文件。</p>')}
@@ -209,6 +260,8 @@ function choices(list){return list.map(([a,t,k])=>label(a,i(k,19)+t,'class="acti
 async function act(el){
  const a=el.dataset.act,n=el.dataset.n,id=el.dataset.id,mid=Number(el.dataset.mid||el.closest('.msg')?.dataset.mid||0),r=room(),m=records.find(x=>x.id===mid);
  switch(a){
+ case 'themes':themeMenu.hidden=!themeMenu.hidden;theme();if(!themeMenu.hidden){themeMenu.style.left=($('nav').offsetWidth+8)+'px';themeMenu.style.bottom=Math.max(12,innerHeight-el.getBoundingClientRect().bottom)+'px';themeMenu.querySelector('[aria-pressed=true]').focus()}break;
+ case 'scheme':mode=el.dataset.mode;localStorage.setItem('tethys-theme',mode);hideThemes();theme();$('#themeButton').focus();break;
  case 'home':filter='全部';$('#search').value='';list();break;
  case 'room':openRoom(id,mid);break;
  case 'tab':filter=el.dataset.tab;list();break;
@@ -216,10 +269,40 @@ async function act(el){
  case 'panel':$('#desk').classList.toggle('noside');break;
  case 'find':if(innerWidth<=850)$('#desk').classList.add('listing');$('#search').focus();break;
  case 'more':popup(r.name,choices([[r.dm?'agents':'edit',r.dm?'我的 AI':'群聊设置','people'],['files','聊天文件','folder'],['stars','收藏消息','star'],['settings','设置与退出','menu']]));break;
- case 'agents':case 'settings':popup('我的 AI',Object.keys(S.roles).map(person).join('')+'<p class="dim">点名字设置模型或角色。所选成员会收到本会话最近 12 条消息。文字附件仅发送前 3500 字，图片发给 Codex。PDF、Office 和 ZIP 只存储和下载。</p>'+choices([['key','设置 DeepSeek 密钥','lock'],['logout','退出登录','right'],['shutdown','关闭本机后台','menu']]));break;
+ case 'agents':case 'settings':popup('我的 AI',label('provider',i('plus',18)+'接入其他厂商 API','class="connect"')+Object.keys(S.roles).map(person).join('')+'<p class="dim">点 AI 名称添加模型或刷新列表。所选成员会收到当前会话最近 12 条消息和文字附件前 3500 字，图片仅发给 Codex。PDF、Office 和 ZIP 只存储和下载。</p>'+choices([['key','设置 DeepSeek 密钥','lock'],['logout','退出登录','right'],['shutdown','关闭本机后台','menu']]));break;
  case 'agent':agent(n);break;
  case 'dm':openRoom(Object.values(S.rooms).find(q=>q.dm&&q.members[0]===n).id);break;
- case 'saveAgent':await api('agent',{agent:modal.dataset.n,role:$('#role').value,model:$('#model').value});modal.close();await refresh(true);break;
+ case 'manual':{
+  let box=$('#manualBox');box.hidden=!box.hidden;$('#model').disabled=!box.hidden;
+  el.textContent=box.hidden?'＋ 添加模型':'从列表选择';
+  if(!box.hidden)$('#manualId').focus();break
+ }
+ case 'refreshModels':await working(el,'读取中…',async()=>{
+  let sel=$('#model'),v=sel.value;const result=await api('discover',{agent:n});await refresh(true);
+  if(!sel.isConnected)return;sel.innerHTML=modelOptions(S.choices[n],v);
+  $('#manualBox').hidden=true;sel.disabled=false;$('[data-act=manual]').textContent='＋ 添加模型';
+  toast('已获取 '+result.ids.length+' 个模型，选择后点保存。')
+ });break;
+ case 'probe':await working(el,'等待回复…',async()=>{await api('probe',{agent:n});if(el.isConnected){$('.warn').innerHTML='<span class="link">测试成功，已收到回复。</span>'}});break;
+ case 'provider':provider(n);break;
+ case 'fetchModels':await working(el,'获取中…',async()=>{
+  const l=$('#providerList'),input=$('#providerModel');
+  const {ids}=await api('discover',{base:$('#providerBase').value.trim(),key:$('#secret').value.trim()});
+  if(!l.isConnected)return;l.hidden=false;l.innerHTML=modelOptions(ids,input.value);input.value=l.value;l.focus();toast('已获取 '+ids.length+' 个模型。')
+ });break;
+ case 'saveProvider':await working(el,'正在保存…',async()=>{
+  let agent=modal.dataset.n;
+  const p=await api('provider',{agent,name:$('#providerName').value.trim(),base:$('#providerBase').value.trim(),key:$('#secret').value.trim(),model:$('#providerModel').value.trim()});
+  if(el.isConnected)modal.close();await refresh(true);
+  if(!agent)openRoom(Object.values(S.rooms).find(q=>q.dm&&q.members[0]===p.agent).id);
+  toast('已保存。首次使用请测试连接。')
+ });break;
+ case 'enable':await api('enable',{agent:n,enabled:!S.online[n]});modal.close();await refresh(true);break;
+ case 'saveAgent':{
+  const manual=!$('#manualBox').hidden;
+  await api('agent',{agent:modal.dataset.n,role:$('#role').value,model:manual?$('#manualId').value.trim():$('#model').value,manual});
+  modal.close();await refresh(true);toast(manual?'模型已添加并启用':'设置已保存');break
+ }
  case 'key':keyPanel();break;
  case 'saveKey':el.disabled=true;el.textContent='正在验证…';try{await api('key',{key:$('#secret').value});$('#secret').value='';modal.close();await refresh(true);toast('DeepSeek 已连接')}finally{el.disabled=false;el.textContent='验证并保存'}break;
  case 'close':modal.close();break;

@@ -126,3 +126,43 @@ body.login{padding:20px;height:auto;min-height:100dvh}
 .chat main,.chat main.noside{display:block}.chat nav,.chat aside{display:none}.chat .back{display:block}.chat section{height:100%}
 .chat main.listing{display:grid;grid-template-columns:62px 1fr}.chat .listing nav,.chat .listing aside{display:flex}.chat .listing section,.chat .listing article{display:none}
 .chat .top{height:70px;padding:0 12px;gap:9px}.chat .top strong{font-size:17px}.chat .top .tools{gap:12px;margin-left:auto}.chat .acts{opacity:.9}.chat .thread{padding:9px 11px}.chat .bubble{font-size:15px;padding:10px 12px}.chat .msg{gap:8px}.chat .msg .av{height:36px;width:36px}.chat footer{padding:12px}.chat .send{padding:8px 17px}.chat .intro{margin:26px auto}.chat .intro>img{width:60px}.chat .top .sub{font-size:12px}.chat .tools{gap:10px}}
+
+.chat .dot.idle{background:#d19331}.chat .dot.off{background:#91a3ac}.chat .dot.bad{background:#d76050}
+.chat .contextBtn{margin-left:auto;white-space:nowrap;border:1px solid #66999352;border-radius:18px;padding:5px 12px;font-size:13px}
+.chat #bar{gap:clamp(9px,1.25vw,18px)}
+.chat .unreadDot{width:9px;height:9px;border-radius:50%;background:#ef6755;flex:none;margin-left:auto}
+.chat .menuGrid,.chat .rates{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}
+.chat .rates{grid-template-columns:1fr 1fr 1fr}
+.chat dialog .menuGrid button{padding:12px;font-size:14px;justify-content:center;border:1px solid #7b999848;border-radius:10px}
+.chat dialog textarea{width:100%;min-height:122px;padding:12px;border-radius:10px;border:1px solid #789d9d66;background:#7ab2b008;line-height:1.6;font-size:15px;margin-top:6px;resize:vertical}
+.chat .summary,.chat .usage,.chat .fold{padding:13px 15px;border-radius:12px;background:#84b6ad15;border:1px solid #74a29a38;margin:10px 0;overflow-wrap:anywhere}
+.chat .summary{font-weight:bold}.chat .usage p{font-size:13px;margin:9px 0}.chat .fold summary{cursor:pointer;font-size:14px;font-weight:600}
+.chat .readable{font:14px/1.65 "Microsoft YaHei",sans-serif;max-height:310px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat .privateFlag{font-size:12px;color:#6a8089;display:block;margin-top:3px}
+.chat .me .privateFlag{margin-left:auto;text-align:right}
+[data-scheme=dark] .chat .privateFlag{color:#aac2c8}
+.chat .name,.chat .typing{overflow-wrap:anywhere}.chat .typing{flex-wrap:wrap}
+.chat .acts{flex-wrap:wrap;gap:10px}
+.chat dialog:has(.pan){max-height:95vh}.chat .pan{height:60vh;display:grid;place-items:center;overflow:hidden;touch-action:none;cursor:grab;background:#81949712;border-radius:12px}
+.chat .pan:active{cursor:grabbing}.chat dialog .pan img{max-height:59vh;max-width:100%;object-fit:contain;user-select:none}
+.chat .zoomTools{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px}.chat .zoomTools button{padding:8px 11px;background:#8eb9b32b;border-radius:9px}
+.chat .thread.wall{background-position:center;background-size:cover;background-color:#f4fafbaf;background-blend-mode:screen}
+[data-scheme=dark] .chat .thread.wall{background-color:#132730c9;background-blend-mode:multiply}
+.chat .thread.wall:before{display:none}
+.chat .msg .name span{font-size:12px;margin-left:8px}
+.chat .person .av img{border-radius:12px}
+.chat .av img{object-fit:cover}
+.chat #desk[data-font="14"] :is(.bubble,#compose){font-size:14px}
+.chat #desk[data-font="16"] :is(.bubble,#compose){font-size:16px}
+.chat #desk[data-font="18"] :is(.bubble,#compose){font-size:18px}
+.chat #desk[data-font="20"] :is(.bubble,#compose){font-size:20px}
+.chat #desk[data-font="24"] :is(.bubble,#compose){font-size:24px}
+@media(max-width:410px){.chat .contextBtn{padding:4px 8px}.chat dialog{padding:17px}.chat .acts{gap:6px}.chat .zoomTools{gap:4px}}
+#printView{display:none}
+@media print{
+ html[data-scheme] body.chat{background:white!important;color:black!important}
+ .chat #desk,.chat #themes,.chat #toast,.chat dialog{display:none!important}
+ #printView{display:block;padding:16px;color:black;font-size:12pt;line-height:1.6;overflow-wrap:anywhere}
+ #printView h3{break-after:avoid;font-size:11pt;margin-top:20px;color:#255d58}
+ #printView p{white-space:pre-wrap}
+}

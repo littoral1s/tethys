@@ -255,6 +255,8 @@ function agent(n){
  '<label hidden id="manualBox">新模型 ID<input id="manualId" maxlength="160" placeholder="填写厂商给出的完整模型 ID"></label>'+
  '<label>推理档位<select id="effort" aria-describedby="effortHint" disabled><option>读取中…</option></select></label>'+
  '<div class="dim" id="effortHint" role="status"></div><p class="dim">按成员和模型保存，对所有会话生效。高档位可能更慢、更耗额度。</p>'+
+ '<label>自定义提示词<textarea id="agentPrompt" rows="5" maxlength="2000" placeholder="例如：先给结论，再列出具体步骤。遇到不确定的事实请明确说明。">'+esc(S.profiles[n]?.prompt||'')+'</textarea></label>'+
+ '<div class="line dim"><span>只发给这位 AI · 留空恢复默认</span><span id="promptCount"></span></div>'+
  extras(n)+label('probe','测试已保存的模型 · 消耗少量额度',attr)+label('dm','打开单聊',attr)+
  (n==='deepseek'?label('key','更换 DeepSeek 密钥',attr):custom?label('provider','更换 API 密钥',attr)+label('enable',S.online[n]?'停用这位 AI':'启用这位 AI',attr):''),'saveAgent');modal.dataset.n=n;bindExtras(n)
 }
@@ -410,6 +412,9 @@ function bindEffort(n){
 }
 function bindExtras(n){
  newAvatar=undefined;
+ const prompt=$('#agentPrompt');
+ prompt.oninput=()=>$('#promptCount').textContent=prompt.value.length+' / 2000';
+ prompt.oninput();
  $('#avatarFile').onchange=async e=>{
   if(!e.target.files.length)return;
   try{newAvatar=await resized(e.target.files[0],100,true);toast('已选择头像，保存后生效。')}catch{toast('无法读取图片。')}
@@ -429,7 +434,7 @@ function profileBody(){
   if(!$('#inPrice').value||!$('#outPrice').value)throw Error('请同时填写两项单价。');
   price={input:+$('#inPrice').value,output:+$('#outPrice').value,currency:$('#currency').value}
  }
- return {nick:$('#nick').value,persona:$('#persona').value,avatar:newAvatar,vision:!!$('#vision')?.checked,price}
+ return {nick:$('#nick').value,prompt:$('#agentPrompt').value,persona:$('#persona').value,avatar:newAvatar,vision:!!$('#vision')?.checked,price}
 }
 function health(n){
  if(!S.online[n])return ['off',S.endpoints[n]?'已停用':'待配置'];

@@ -129,7 +129,8 @@ function person(n){
 }
 function side(){
  let r=room(),members=r.members,files=here().flatMap(m=>m.files).reverse();
- $('.top').innerHTML=btn('back','menu','会话列表','class="back"')+'<div><strong>'+esc(r.name)+(r.dm?'':' ('+(members.length+1)+')')+'</strong><div class="sub">'+(r.dm?statusDot(members[0]):'')+(!members.length?'私人收藏':r.dm?esc(S.online[members[0]]?(S.models[members[0]]||'客户端默认模型'):'待配置'):living().length+' 位已配置 · '+workModes[r.mode||'normal'])+'</div></div><div class="tools">'+btn('find','search','搜索记录')+btn('panel','panel','成员和文件')+btn('more','more','更多操作')+'</div>';
+ const active=S.activeEfforts?.[members[0]],title=(active?.model||S.models[members[0]]||'客户端默认模型')+(active?.effort?' · '+effortText(active.effort):'');
+ $('.top').innerHTML=btn('back','menu','会话列表','class="back"')+'<div><strong>'+esc(r.name)+(r.dm?'':' ('+(members.length+1)+')')+'</strong><div class="sub">'+(r.dm?statusDot(members[0]):'')+(!members.length?'私人收藏':r.dm?label('agent',esc(S.online[members[0]]?title:'待配置'),'title="修改模型与推理档位" data-n="'+members[0]+'"'):living().length+' 位已配置 · '+workModes[r.mode||'normal'])+'</div></div><div class="tools">'+btn('find','search','搜索记录')+btn('panel','panel','成员和文件')+btn('more','more','更多操作')+'</div>';
  $('article').innerHTML='<div class="detail line">'+(r.dm?'单聊信息':'群聊信息')+btn('panel','panel','收起信息')+'</div><div class="room">'+av(r.dm?members[0]:'team')+'<div class="info"><b>'+esc(r.name)+'</b><div class="sub">Tethys 私人'+(r.dm?'单聊':'群聊')+'</div></div></div><div class="block"><div class="line"><b>'+(r.dm?'AI 设置':'群成员 · '+(members.length+1))+'</b>'+btn('agents','people','我的 AI')+'</div>'+(r.dm?'':person('user'))+members.map(person).join('')+(r.dm?'':label('edit',i('plus',20)+'添加 AI 成员','class="add"'))+'</div><div class="block"><div class="line"><b>聊天文件</b>'+btn('files','right','查看全部文件')+'</div>'+(files.length?files.slice(0,3).map(fileRow).join(''):'<span class="dim">还没有文件</span>')+'</div><div class="block">'+(!r.dm?'<div class="line" '+(r.mode&&r.mode!=='normal'?'hidden':'')+'>允许 AI 互相讨论<button aria-label="允许 AI 互相讨论" aria-pressed="'+r.discuss+'" class="toggle '+(r.discuss?'':'off')+'" data-act="toggle"></button></div>'+label('edit','协作 · '+workModes[r.mode||'normal']+' '+i('right',16),'class="line" style="width:100%"'):'')+label('context','上下文与记忆 '+i('right',16),'class="line" style="width:100%"')+label('settings','模型与密钥 '+i('right',16),'class="line" style="width:100%"')+'</div><div class="foot"><div class="line"><span class="brand-small"><img src="/core.svg" width="25" alt=""> Tethys</span>'+label('logout','退出登录')+'</div></div>';
  pending()
 }
@@ -252,7 +253,8 @@ function agent(n){
  '<label>模型<select id="model">'+modelOptions(S.choices[n],S.models[n])+'</select></label>'+
  '<div class="modelTools">'+label('manual','＋ 添加模型','class="link"')+label('refreshModels','刷新列表','class="link" data-n="'+n+'"')+'</div>'+
  '<label hidden id="manualBox">新模型 ID<input id="manualId" maxlength="160" placeholder="填写厂商给出的完整模型 ID"></label>'+
- '<p class="dim">保存后对所有会话生效。可用模型取决于账号权限。</p>'+
+ '<label>推理档位<select id="effort" aria-describedby="effortHint" disabled><option>读取中…</option></select></label>'+
+ '<div class="dim" id="effortHint" role="status"></div><p class="dim">按成员和模型保存，对所有会话生效。高档位可能更慢、更耗额度。</p>'+
  extras(n)+label('probe','测试已保存的模型 · 消耗少量额度',attr)+label('dm','打开单聊',attr)+
  (n==='deepseek'?label('key','更换 DeepSeek 密钥',attr):custom?label('provider','更换 API 密钥',attr)+label('enable',S.online[n]?'停用这位 AI':'启用这位 AI',attr):''),'saveAgent');modal.dataset.n=n;bindExtras(n)
 }
@@ -283,7 +285,7 @@ async function act(el){
  case 'refreshModels':await working(el,'读取中…',async()=>{
   let sel=$('#model'),v=sel.value;const result=await api('discover',{agent:n});await refresh(true);
   if(!sel.isConnected)return;sel.innerHTML=modelOptions(S.choices[n],v);
-  $('#manualBox').hidden=true;sel.disabled=false;$('[data-act=manual]').textContent='＋ 添加模型';
+  $('#manualBox').hidden=true;sel.disabled=false;sel.onchange();$('[data-act=manual]').textContent='＋ 添加模型';
   toast('已获取 '+result.ids.length+' 个模型，选择后点保存。')
  });break;
  case 'probe':await working(el,'等待回复…',async()=>{await api('probe',{agent:n});if(el.isConnected){$('.warn').innerHTML='<span class="link">测试成功，已收到回复。</span>'}});break;
@@ -303,7 +305,9 @@ async function act(el){
  case 'enable':await api('enable',{agent:n,enabled:!S.online[n]});modal.close();await refresh(true);break;
  case 'saveAgent':{
   const manual=!$('#manualBox').hidden;
-  await api('agent',{...profileBody(),agent:modal.dataset.n,role:$('#role').value,model:manual?$('#manualId').value.trim():$('#model').value,manual});
+  const model=manual?$('#manualId').value.trim():$('#model').value;
+  if($('#effort').dataset.ready!==model)throw Error('请等待档位列表加载后再保存。');
+  await api('agent',{...profileBody(),agent:modal.dataset.n,role:$('#role').value,model,effort:$('#effort').value,manual});
   modal.close();await refresh(true);toast(manual?'模型已添加并启用':'设置已保存');break
  }
  case 'key':keyPanel();break;
@@ -376,13 +380,43 @@ function extras(n){
  (S.endpoints[n]?'<label><input id="vision" type="checkbox"'+checked(p.vision)+'>允许发送图片给此接口</label><div class="dim">仅在当前模型支持图片时开启。图片会发送给该厂商。</div>':'')+
  (S.endpoints[n]||n==='deepseek'?'<details class="fold"><summary>当前模型的费用估算</summary><div class="dim">输入每百万 Token 单价，留空不估算。</div><div class="rates"><label>输入<input type="number" min="0" id="inPrice"></label><label>输出<input type="number" min="0" id="outPrice"></label><label>币种<select id="currency"><option>CNY</option><option>USD</option></select></label></div></details>':'')
 }
+const effortLabels={none:'关闭思考',minimal:'最低',low:'低',medium:'中',high:'高',xhigh:'极高',max:'最大',ultra:'超强',persistent:'持续推理'};
+const effortText=k=>effortLabels[k]+' · '+k.toUpperCase();
+function bindEffort(n){
+ const sel=$('#effort'),hint=$('#effortHint'),save=$('#modal [data-act=saveAgent]');
+ let seq=0,timer,prior=null;
+ const local=new Map();
+ sel.onchange=()=>{local.set(prior,sel.value)};
+ return ()=>{
+  const model=$('#manualBox').hidden?$('#model').value:$('#manualId').value.trim();
+  const ticket=++seq;
+  clearTimeout(timer);save.disabled=true;sel.disabled=true;delete sel.dataset.ready;
+  sel.innerHTML='<option>读取中…</option>';hint.textContent='';
+  if(!model&&!$('#manualBox').hidden){sel.innerHTML='<option>请先填写模型 ID</option>';return}
+  timer=setTimeout(async()=>{
+   try{
+    const data=await api('effort',{agent:n,model});
+    if(!sel.isConnected||seq!==ticket)return;
+    const v=local.get(model)??data.value;
+    const def='跟随默认'+(data.default?'（'+effortText(data.default)+'）':'');
+    sel.innerHTML=opt('',def,v)+data.values.map(k=>opt(k,effortText(k),v)).join('');
+    hint.textContent=data.hint;sel.disabled=!data.values.length;prior=model;
+    sel.dataset.ready=model;save.disabled=false
+   }catch(err){
+    if(sel.isConnected&&ticket===seq){sel.innerHTML='<option>读取失败</option>';hint.textContent=err.message+' 请重新打开设置。'}
+   }
+  },$('#manualBox').hidden?0:180)
+ }
+}
 function bindExtras(n){
  newAvatar=undefined;
  $('#avatarFile').onchange=async e=>{
   if(!e.target.files.length)return;
   try{newAvatar=await resized(e.target.files[0],100,true);toast('已选择头像，保存后生效。')}catch{toast('无法读取图片。')}
  };
+ const updateEffort=bindEffort(n);
  const restore=()=>{
+  updateEffort();
   if(!$('#inPrice'))return;
   const p=S.profiles[n]?.rates?.[$('#manualBox').hidden?$('#model').value:$('#manualId').value];
   $('#inPrice').value=p?.input??'';$('#outPrice').value=p?.output??'';$('#currency').value=p?.currency||'CNY'
